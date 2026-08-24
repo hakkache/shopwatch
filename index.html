@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en" class="nojs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShopWatch — An Observability Project You Can Actually Defend</title>
+<meta name="description" content="A 118-page engineering guide and a complete working repository. Five microservices, five Beats, a Logstash pipeline with threat detection and PII redaction, and nine failures you cause on purpose and document. Elastic 9.5.x.">
+<link rel="canonical" href="https://hakkache.github.io/shopwatch/">
+<meta name="author" content="Mohamed Hakkache">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#0d0e12">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="favicon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<meta property="og:type" content="product">
+<meta property="og:site_name" content="ShopWatch">
+<meta property="og:title" content="ShopWatch — An Observability Project You Can Actually Defend">
+<meta property="og:description" content="Every health check green. 261,308 events processed. Zero documents indexed. Nine failures like this one, caused on purpose and documented.">
+<meta property="og:url" content="https://hakkache.github.io/shopwatch/">
+<meta property="og:image" content="https://hakkache.github.io/shopwatch/og-cover.png">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="720">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ShopWatch — An Observability Project You Can Actually Defend">
+<meta name="twitter:description" content="118-page guide, complete working repo, nine documented failure modes.">
+<meta name="twitter:image" content="https://hakkache.github.io/shopwatch/og-cover.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Product",
+"name":"ShopWatch — Elastic Stack Observability Portfolio Kit",
+"description":"A 118-page engineering guide and complete working repository for building a production-shaped observability platform with Elasticsearch, Logstash, Kibana and Beats. Five containerised microservices, a traffic generator with scripted attack scenarios, ECS data modeling, index lifecycle management, threat detection, PII redaction, 22 vector diagrams, 160 copy-paste snippets and nine documented failure modes.",
+"brand":{"@type":"Brand","name":"ShopWatch"},"category":"Software Development",
+"image":"https://hakkache.github.io/shopwatch/og-cover.png",
+"offers":{"@type":"Offer","url":"https://hakkache.gumroad.com/l/ShopWatch","price":"49.00","priceCurrency":"USD","availability":"https://schema.org/InStock",
+"hasMerchantReturnPolicy":{"@type":"MerchantReturnPolicy","returnPolicyCategory":"https://schema.org/MerchantReturnNotPermitted","applicableCountry":"MA"}}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Do I need prior Elasticsearch experience?","acceptedAnswer":{"@type":"Answer","text":"No. Docker, Elasticsearch, Kibana, Logstash and all five Beats are taught from zero, each with a plain-language explanation and an everyday analogy before the technical definition."}},
+{"@type":"Question","name":"What hardware do I need?","acceptedAnswer":{"@type":"Answer","text":"8 GB of RAM minimum, 16 GB comfortable, 20 GB free disk. Docker Desktop required; Windows runs it through WSL2, which Chapter 3 walks through."}},
+{"@type":"Question","name":"Is this a video course?","acceptedAnswer":{"@type":"Answer","text":"No. A 118-page PDF and a working repository. You build the system on your own machine, because a project you watched someone else build is one you cannot defend."}},
+{"@type":"Question","name":"Which Elastic version does it target?","acceptedAnswer":{"@type":"Answer","text":"Elastic 9.5.x, pinned in a .env file so it changes in one place. Updates are free forever."}},
+{"@type":"Question","name":"How long does it take?","acceptedAnswer":{"@type":"Answer","text":"Two focused weekends for a working system. Eight to ten weeks at an hour a day to understand it properly. A 12-step quick start gets data on screen in about 30 minutes."}},
+{"@type":"Question","name":"What if something does not work on my machine?","acceptedAnswer":{"@type":"Answer","text":"Email me with what you are seeing and I will work through it with you directly. Every fix ships free to everyone who bought the kit. Because the files are delivered instantly and cannot be returned, the kit is sold without refunds — so a free 12-page sample is available first if you want to check the writing before buying."}}]}
+</script>
+<style>
+/* ══════════════════════════════════════════════════════ TOKENS
+   Palette is a SEVERITY SYSTEM, not decoration. Every colour on this page
+   means something: mint = healthy, sand = degraded, coral = failed.        */
+:root{
+  --void:#0d0e12; --surface:#14161d; --raise:#1a1d26; --line:#242833;
+  --ok:#4ec9a7; --warn:#e0a458; --err:#e2574c; --info:#7c8497;
+  --txt:#e6e8ee; --dim:#9aa2b4; --faint:#616a7e;
+  --serif:'Instrument Serif',Georgia,serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --sans:'Inter Tight',system-ui,sans-serif;
+  --sev:var(--ok);            /* live severity — JS retunes this on scroll */
+  --rail:104px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--void);color:var(--txt);font-family:var(--sans);
+  font-size:16.5px;line-height:1.7;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--sev);color:var(--void)}
+img,svg{max-width:100%;display:block}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--sev);outline-offset:3px}
+
+/* ══════════════════════════════════════════════════════ STATUS BAR */
+.status{
+  position:fixed;top:0;left:0;right:0;height:34px;z-index:90;
+  background:var(--surface);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:18px;padding:0 16px;
+  font-family:var(--mono);font-size:11.5px;color:var(--faint);
+}
+.status .sev{
+  display:inline-flex;align-items:center;gap:7px;color:var(--sev);
+  font-weight:700;letter-spacing:.1em;
+}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--sev)}
+.js .pulse{animation:pz 1.9s ease-in-out infinite}
+@keyframes pz{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+.status .grow{flex:1}
+.status .meta{display:none}
+@media(min-width:760px){.status .meta{display:inline}}
+.status a.buy{
+  color:var(--void);background:var(--sev);padding:3px 11px;border-radius:3px;
+  text-decoration:none;font-weight:700;letter-spacing:.04em;
+  transition:filter .15s;
+}
+.status a.buy:hover{filter:brightness(1.15)}
+
+/* ══════════════════════════════════════════════════════ TIME RAIL
+   The signature. A real vertical time axis: ticks, labels, and a playhead
+   that follows scroll and takes the colour of the current severity.        */
+.rail{
+  position:fixed;left:0;top:34px;bottom:0;width:var(--rail);z-index:80;
+  border-right:1px solid var(--line);background:var(--void);
+  display:none;
+}
+@media(min-width:1000px){.rail{display:block}}
+.rail-inner{position:relative;height:100%;padding-top:26px}
+.tick{
+  position:absolute;left:0;width:100%;display:flex;align-items:center;
+  gap:0;cursor:pointer;text-decoration:none;
+}
+.tick .t-line{width:13px;height:1px;background:var(--line);flex-shrink:0}
+.tick .t-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--void);
+  border:1.5px solid var(--faint);margin-left:-4px;flex-shrink:0;
+  transition:border-color .25s,background .25s,transform .25s;
+}
+.tick .t-lab{
+  font-family:var(--mono);font-size:9.5px;color:var(--faint);
+  margin-left:9px;letter-spacing:.04em;white-space:nowrap;
+  transition:color .25s;
+}
+.tick:hover .t-dot,.tick.act .t-dot{transform:scale(1.45)}
+.tick.act .t-dot{border-color:var(--tc);background:var(--tc)}
+.tick.act .t-lab{color:var(--txt)}
+.tick:hover .t-lab{color:var(--dim)}
+.playhead{
+  position:absolute;left:0;width:var(--rail);height:1px;background:var(--sev);
+  box-shadow:0 0 14px var(--sev);opacity:.85;
+}
+.playhead::after{
+  content:"";position:absolute;right:8px;top:-3px;width:7px;height:7px;
+  background:var(--sev);border-radius:50%;
+}
+.rail-foot{
+  position:absolute;bottom:18px;left:14px;font-family:var(--mono);
+  font-size:9px;color:var(--faint);letter-spacing:.14em;writing-mode:vertical-rl;
+  transform:rotate(180deg);
+}
+
+/* ══════════════════════════════════════════════════════ LAYOUT */
+.page{padding-top:34px}
+@media(min-width:1000px){.page{padding-left:var(--rail)}}
+.col{max-width:820px;margin:0 auto;padding:0 26px}
+
+/* ══════════════════════════════════════════════════════ LOG ENTRY
+   Every section opens as a real log line. Structure encodes severity.      */
+.entry{padding:74px 0 0;position:relative}
+.entry:first-of-type{padding-top:44px}
+.logline{
+  font-family:var(--mono);font-size:12.5px;display:flex;gap:14px;
+  align-items:baseline;flex-wrap:wrap;margin-bottom:26px;
+  padding-bottom:12px;border-bottom:1px solid var(--line);
+}
+.logline .ts{color:var(--faint);letter-spacing:.02em}
+.logline .lvl{
+  font-weight:700;letter-spacing:.13em;padding:1px 7px;border-radius:3px;font-size:10.5px;
+}
+.lvl.ok{color:var(--ok);background:rgba(78,201,167,.12)}
+.lvl.warn{color:var(--warn);background:rgba(224,164,88,.12)}
+.lvl.err{color:var(--err);background:rgba(226,87,76,.12)}
+.lvl.info{color:var(--info);background:rgba(124,132,151,.12)}
+.logline .msg{color:var(--dim);flex:1;min-width:220px}
+h2{
+  font-family:var(--serif);font-weight:400;font-size:clamp(32px,5vw,50px);
+  line-height:1.08;letter-spacing:-.012em;margin-bottom:18px;
+}
+h2 em{font-style:italic;color:var(--sev)}
+h3{font-family:var(--sans);font-size:17px;font-weight:600;margin-bottom:7px;letter-spacing:-.01em}
+p{color:var(--dim);margin-bottom:16px}
+p.lede{font-size:18.5px;color:var(--txt);max-width:60ch}
+strong{color:var(--txt);font-weight:600}
+em.i{font-style:italic;color:var(--txt)}
+code{font-family:var(--mono);font-size:.88em;color:var(--warn);background:var(--surface);padding:1px 5px;border-radius:3px}
+</style>
+<style>
+/* ══════════════════════════════════════════════════════ HERO */
+.hero h1{
+  font-family:var(--serif);font-weight:400;
+  font-size:clamp(40px,6.6vw,74px);line-height:1.03;letter-spacing:-.022em;
+  margin:8px 0 22px;max-width:19ch;
+}
+.hero h1 em{font-style:italic;color:var(--sev)}
+.hero .lede{max-width:56ch;margin-bottom:30px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.cta{
+  display:inline-flex;align-items:center;gap:11px;background:var(--sev);
+  color:var(--void);font-family:var(--mono);font-weight:700;font-size:14px;
+  letter-spacing:.02em;padding:14px 22px;border-radius:5px;text-decoration:none;
+  transition:transform .16s cubic-bezier(.2,.8,.3,1),filter .16s;
+}
+.cta:hover{transform:translateY(-2px);filter:brightness(1.12)}
+.cta:active{transform:none}
+.cta .arw{transition:transform .18s}
+.cta:hover .arw{transform:translateX(3px)}
+.cta2{
+  display:inline-flex;align-items:center;gap:9px;color:var(--dim);
+  font-family:var(--mono);font-size:13px;padding:14px 18px;border-radius:5px;
+  border:1px solid var(--line);text-decoration:none;transition:border-color .18s,color .18s;
+}
+.cta2:hover{border-color:var(--sev);color:var(--txt)}
+.fineprint{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-top:16px}
+.fineprint b{color:var(--dim);font-weight:500}
+
+/* ══════════════════════════════════════════════════════ THE PANEL (signature #2) */
+.panel{
+  margin:44px 0 0;background:#0a0b0f;border:1px solid var(--line);
+  border-radius:7px;overflow:hidden;
+}
+.panel-bar{
+  display:flex;align-items:center;gap:9px;padding:9px 14px;
+  background:var(--surface);border-bottom:1px solid var(--line);
+  font-family:var(--mono);font-size:11px;color:var(--faint);
+}
+.panel-bar .sq{width:8px;height:8px;border-radius:2px;background:var(--line)}
+.panel-body{padding:18px 18px 16px;font-family:var(--mono);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:5px 0}
+.js .row{opacity:0;transform:translateX(-6px)}
+.js .row.on{opacity:1;transform:none;transition:opacity .3s,transform .3s}
+.row .k{color:var(--dim)}
+.row .v{color:var(--ok);font-weight:500;letter-spacing:.08em}
+.hr{height:1px;background:var(--line);margin:12px 0}
+.row.big{align-items:baseline;padding-top:6px}
+.row.big .k{font-size:11.5px;color:var(--faint);letter-spacing:.06em;text-transform:uppercase}
+.row.big .v{font-family:var(--serif);font-size:32px;font-weight:400;letter-spacing:-.01em}
+.v.z{color:var(--err)}
+.v.n{color:var(--txt)}
+.cur{display:inline-block;width:8px;height:20px;background:var(--err);vertical-align:-3px;margin-left:5px}
+.js .cur{animation:bl 1s steps(2) infinite}
+@keyframes bl{0%,50%{opacity:1}51%,100%{opacity:0}}
+.verdict{
+  margin-top:16px;padding:13px 15px;border-left:2px solid var(--err);
+  background:rgba(226,87,76,.06);font-family:var(--sans);font-size:14.5px;color:#f0bdb7;
+}
+.js .verdict{opacity:0}
+.js .verdict.on{opacity:1;transition:opacity .55s}
+.verdict b{color:#fff;font-weight:600}
+
+/* ══════════════════════════════════════════════════════ SPLIT / CARDS */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:32px}
+@media(max-width:720px){.split{grid-template-columns:1fr}}
+.split>div{background:var(--void);padding:24px 22px}
+.split p{font-size:14.5px;margin-bottom:0}
+.tag{
+  font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--faint);margin-bottom:11px;display:block;
+}
+
+.stack{margin-top:32px;border-top:1px solid var(--line)}
+.item{
+  display:grid;grid-template-columns:52px 1fr;gap:18px;
+  padding:20px 0;border-bottom:1px solid var(--line);
+}
+.item .no{font-family:var(--mono);font-size:11.5px;color:var(--faint);padding-top:3px}
+.item p{font-size:14.5px;margin-bottom:0;max-width:58ch}
+.item ul{list-style:none;margin-top:11px}
+.item li{font-size:14px;color:var(--dim);padding-left:16px;position:relative;margin-bottom:5px}
+.item li::before{content:"·";position:absolute;left:3px;color:var(--sev);font-weight:700}
+
+/* ══════════════════════════════════════════════════════ FAILURE ROWS */
+.fails{margin-top:30px;border-top:1px solid var(--line)}
+.f{border-bottom:1px solid var(--line)}
+.f summary{
+  list-style:none;cursor:pointer;display:grid;grid-template-columns:56px 1fr 20px;
+  gap:16px;align-items:baseline;padding:15px 0;transition:padding-left .2s;
+}
+.f summary::-webkit-details-marker{display:none}
+.f summary:hover{padding-left:8px}
+.f .fno{font-family:var(--mono);font-size:11.5px;color:var(--err)}
+.f .ft{font-family:var(--sans);font-size:16px;font-weight:500;color:var(--txt)}
+.f .fx{font-family:var(--mono);color:var(--faint);font-size:14px;text-align:right;transition:transform .22s,color .22s}
+.f[open] .fx{transform:rotate(45deg);color:var(--err)}
+.f .fd{padding:0 0 18px 72px;color:var(--dim);font-size:14.5px;max-width:64ch}
+@media(max-width:620px){.f .fd{padding-left:0}}
+
+/* ══════════════════════════════════════════════════════ CHAPTER TAPE */
+.tape{
+  margin-top:30px;display:flex;flex-wrap:wrap;gap:6px;
+}
+.ch{
+  font-family:var(--mono);font-size:11.5px;color:var(--dim);
+  border:1px solid var(--line);border-radius:3px;padding:6px 10px;
+  transition:border-color .2s,color .2s;
+}
+.ch:hover{border-color:var(--sev);color:var(--txt)}
+.ch b{color:var(--faint);font-weight:400;margin-right:7px}
+
+/* ══════════════════════════════════════════════════════ PRICE */
+.buy{
+  margin-top:34px;border:1px solid var(--line);border-radius:7px;overflow:hidden;
+}
+.buy-top{
+  padding:30px 26px;display:flex;justify-content:space-between;
+  align-items:flex-start;gap:24px;flex-wrap:wrap;background:var(--surface);
+}
+.buy .amt{font-family:var(--serif);font-size:62px;line-height:.9;letter-spacing:-.03em}
+.buy .amt sup{font-size:24px;color:var(--faint);top:-.6em;position:relative}
+.buy .once{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:9px;letter-spacing:.06em}
+.buy-list{padding:24px 26px}
+.buy-list li{
+  list-style:none;font-size:14.5px;color:var(--dim);padding:6px 0 6px 22px;position:relative;
+}
+.buy-list li::before{
+  content:"→";position:absolute;left:0;color:var(--sev);font-family:var(--mono);font-size:12px;
+}
+.buy-foot{
+  padding:18px 26px;border-top:1px solid var(--line);display:flex;gap:12px;
+  align-items:flex-start;font-size:13.5px;color:var(--faint);
+}
+.buy-foot svg{flex-shrink:0;color:var(--ok);margin-top:2px}
+.buy-foot b{color:var(--dim);font-weight:600}
+
+/* ══════════════════════════════════════════════════════ FAQ */
+.faq{margin-top:30px;border-top:1px solid var(--line)}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{
+  cursor:pointer;list-style:none;padding:16px 0;font-size:16px;font-weight:500;
+  display:flex;justify-content:space-between;gap:16px;align-items:center;
+  transition:padding-left .2s;
+}
+.faq summary:hover{padding-left:8px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-family:var(--mono);color:var(--faint);font-size:15px}
+.faq details[open] summary::after{content:"−";color:var(--sev)}
+.faq p{padding-bottom:18px;font-size:14.5px;max-width:66ch;margin-bottom:0}
+
+/* ══════════════════════════════════════════════════════ FOOT */
+footer{
+  margin-top:80px;border-top:1px solid var(--line);padding:34px 0 70px;
+  font-family:var(--mono);font-size:11.5px;color:var(--faint);line-height:1.85;
+}
+footer .col>div{margin-bottom:18px}
+footer a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line)}
+footer a:hover{color:var(--txt)}
+
+/* ══════════════════════════════════════════════════════ REVEAL */
+.js .rv{opacity:0;transform:translateY(14px)}
+.js .rv.in{opacity:1;transform:none;transition:opacity .55s ease,transform .55s cubic-bezier(.2,.8,.3,1)}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .js .rv,.js .row,.js .verdict{opacity:1!important;transform:none!important}
+}
+</style>
+</head>
+<body>
+<script>if('IntersectionObserver' in window&&'requestAnimationFrame' in window)document.documentElement.className='js'</script>
+
+<div class="status">
+  <span class="sev"><span class="pulse"></span><span id="sevtxt">OK</span></span>
+  <span class="meta">shopwatch · elastic 9.5.x</span>
+  <span class="grow"></span>
+  <span class="meta" id="clock">14:32:11.482</span>
+  <a class="buy" href="https://hakkache.gumroad.com/l/ShopWatch" rel="noopener">GET THE KIT — $49</a>
+</div>
+
+<!-- ══ SIGNATURE: the time rail ══ -->
+<aside class="rail" aria-hidden="true">
+  <div class="rail-inner" id="railInner">
+    <div class="playhead" id="playhead" style="top:26px"></div>
+  </div>
+  <div class="rail-foot">INCIDENT TIMELINE</div>
+</aside>
+
+<div class="page">
+
+<!-- ═══════════════════════════════════ 01 -->
+<section class="entry hero" id="s-open">
+  <div class="col">
+    <div class="logline">
+      <span class="ts">14:32:11.482</span>
+      <span class="lvl ok">INFO</span>
+      <span class="msg">all components reporting healthy</span>
+    </div>
+    <h1>Everyone's portfolio has a CRUD app. Yours will have <em>this</em>.</h1>
+    <p class="lede">
+      A production-shaped observability platform you build, deliberately break, and
+      document — so when an interviewer asks <em class="i">why</em>, you answer from
+      something you lived through rather than something you read.
+    </p>
+    <div class="actions">
+      <a class="cta" href="https://hakkache.gumroad.com/l/ShopWatch" rel="noopener">
+        GET THE KIT — $49
+        <svg class="arw" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <a class="cta2" href="#s-build">what you build ↓</a>
+    </div>
+    <p class="fineprint"><b>Direct support from me</b> · instant download · free updates forever</p>
+
+    <div class="panel">
+      <div class="panel-bar"><span class="sq"></span><span class="sq"></span><span class="sq"></span>
+        <span style="margin-left:6px">make health — shopwatch</span></div>
+      <div class="panel-body">
+        <div class="row" data-r="0"><span class="k">Elasticsearch</span><span class="v">UP</span></div>
+        <div class="row" data-r="1"><span class="k">Kibana</span><span class="v">UP</span></div>
+        <div class="row" data-r="2"><span class="k">Logstash</span><span class="v">UP</span></div>
+        <div class="row" data-r="3"><span class="k">Filebeat</span><span class="v">UP</span></div>
+        <div class="row" data-r="4"><span class="k">Nginx</span><span class="v">UP</span></div>
+        <div class="hr"></div>
+        <div class="row big" data-r="5"><span class="k">events processed</span><span class="v n" id="ev">261,308</span></div>
+        <div class="row big" data-r="6"><span class="k">documents indexed</span><span class="v z">0<span class="cur"></span></span></div>
+        <div class="verdict" id="verdict">
+          <b>Every check passed. Nothing was indexed.</b><br>
+          One line in the Logstash output was sending an invalid data-stream name.
+          Elasticsearch rejected all 261,308 documents with a 400 and never logged it.
+          Three hours to find. It is failure 09 in the kit.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ 02 -->
+<section class="entry" id="s-problem">
+  <div class="col rv">
+    <div class="logline">
+      <span class="ts">14:33:04.117</span>
+      <span class="lvl warn">WARN</span>
+      <span class="msg">tutorial ended before the interesting part</span>
+    </div>
+    <h2>Tutorials stop at “hello world”.<br>Interviews start <em>after</em> it.</h2>
+    <p class="lede">
+      You can learn what Elasticsearch is from free docs in an afternoon. That was never
+      the hard part. The hard part is that nobody shows you a whole system — so you meet
+      forty decisions nobody mentioned, and no way to tell which answers hold up.
+    </p>
+    <div class="split">
+      <div>
+        <span class="tag">what tutorials teach</span>
+        <h3>One container, one log line</h3>
+        <p>It works, you feel good, and you learn nothing about day 90 when the disk fills.</p>
+      </div>
+      <div>
+        <span class="tag">what interviews ask</span>
+        <h3>“What happens when it breaks?”</h3>
+        <p>Disk watermarks, mapping conflicts, lost checkpoints, duplicate delivery. No tutorial answers these.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ 03 -->
+<section class="entry" id="s-build">
+  <div class="col rv">
+    <div class="logline">
+      <span class="ts">14:35:47.902</span>
+      <span class="lvl info">BUILD</span>
+      <span class="msg">provisioning shopwatch — 5 services, 5 beats, 1 pipeline</span>
+    </div>
+    <h2>A monitoring platform for a fake online shop</h2>
+    <p class="lede">
+      Five services that talk to each other, a proxy in front, and a robot generating
+      realistic customer traffic <em class="i">and</em> four scripted attacks. Everything a
+      monitoring system exists to catch, happening on your laptop.
+    </p>
+
+    <div class="panel" style="margin-top:36px">
+      <div class="panel-bar"><span class="sq"></span><span style="margin-left:6px">architecture</span></div>
+      <div style="padding:22px 16px;background:#0a0b0f">
+      <svg viewBox="0 0 820 268" xmlns="http://www.w3.org/2000/svg" aria-label="Services write ECS logs; Filebeat ships to Logstash which routes to three Elasticsearch data streams; Metricbeat and Heartbeat write directly.">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#616a7e"/></marker></defs>
+        <g font-family="JetBrains Mono, monospace">
+          <rect x="4" y="10" width="812" height="62" rx="5" fill="none" stroke="#242833" stroke-dasharray="3 3"/>
+          <text x="16" y="26" fill="#616a7e" font-size="9" letter-spacing="1.4">THE FAKE SHOP</text>
+          <g font-size="11" fill="#e6e8ee">
+            <rect x="16" y="34" width="86" height="28" rx="4" fill="#14161d" stroke="#e0a458"/><text x="59" y="52" text-anchor="middle">generator</text>
+            <rect x="112" y="34" width="66" height="28" rx="4" fill="#14161d" stroke="#242833"/><text x="145" y="52" text-anchor="middle">nginx</text>
+            <rect x="188" y="34" width="76" height="28" rx="4" fill="#14161d" stroke="#242833"/><text x="226" y="52" text-anchor="middle">gateway</text>
+            <rect x="274" y="34" width="62" height="28" rx="4" fill="#14161d" stroke="#242833"/><text x="305" y="52" text-anchor="middle">auth</text>
+            <rect x="346" y="34" width="74" height="28" rx="4" fill="#14161d" stroke="#242833"/><text x="383" y="52" text-anchor="middle">catalog</text>
+            <rect x="430" y="34" width="68" height="28" rx="4" fill="#14161d" stroke="#242833"/><text x="464" y="52" text-anchor="middle">orders</text>
+            <rect x="508" y="34" width="84" height="28" rx="4" fill="#14161d" stroke="#242833"/><text x="550" y="52" text-anchor="middle">payments</text>
+          </g>
+          <text x="620" y="46" fill="#9aa2b4" font-size="9.5">ECS JSON logs</text>
+          <text x="620" y="59" fill="#616a7e" font-size="9">+ trace IDs → /logs</text>
+          <g font-size="11" fill="#e6e8ee">
+            <rect x="16" y="98" width="150" height="28" rx="4" fill="#14161d" stroke="#e0a458"/><text x="91" y="116" text-anchor="middle">Filebeat</text>
+            <rect x="184" y="98" width="150" height="28" rx="4" fill="#14161d" stroke="#242833"/><text x="259" y="116" text-anchor="middle">Metricbeat</text>
+            <rect x="352" y="98" width="150" height="28" rx="4" fill="#14161d" stroke="#242833"/><text x="427" y="116" text-anchor="middle">Heartbeat</text>
+          </g>
+          <line x1="91" y1="72" x2="91" y2="98" stroke="#616a7e" stroke-width="1.2" marker-end="url(#ar)"/>
+          <g font-size="11" fill="#e6e8ee">
+            <rect x="16" y="152" width="150" height="34" rx="4" fill="#14161d" stroke="#e0a458"/>
+            <text x="91" y="167" text-anchor="middle">Logstash</text>
+            <text x="91" y="180" text-anchor="middle" font-size="8.5" fill="#9aa2b4">parse·geoip·redact</text>
+          </g>
+          <line x1="91" y1="126" x2="91" y2="152" stroke="#616a7e" stroke-width="1.2" marker-end="url(#ar)"/>
+          <text x="186" y="174" fill="#e0a458" font-size="9" font-style="italic">metrics skip Logstash — nothing to parse</text>
+          <rect x="4" y="210" width="812" height="50" rx="5" fill="none" stroke="#242833" stroke-dasharray="3 3"/>
+          <text x="16" y="226" fill="#616a7e" font-size="9" letter-spacing="1.4">ELASTICSEARCH · data streams</text>
+          <g font-size="10" fill="#e6e8ee">
+            <rect x="150" y="230" width="140" height="22" rx="4" fill="#14161d" stroke="#242833"/><text x="220" y="245" text-anchor="middle">app</text>
+            <rect x="300" y="230" width="140" height="22" rx="4" fill="#14161d" stroke="#4ec9a7"/><text x="370" y="245" text-anchor="middle">security</text>
+            <rect x="450" y="230" width="140" height="22" rx="4" fill="#14161d" stroke="#e2574c"/><text x="520" y="245" text-anchor="middle">quarantine</text>
+            <rect x="600" y="230" width="200" height="22" rx="4" fill="#14161d" stroke="#242833"/><text x="700" y="245" text-anchor="middle" fill="#9aa2b4">metrics · uptime</text>
+          </g>
+          <line x1="91" y1="186" x2="91" y2="238" stroke="#616a7e" stroke-width="1.2" marker-end="url(#ar)"/>
+          <line x1="259" y1="126" x2="670" y2="228" stroke="#616a7e" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ar)"/>
+          <line x1="427" y1="126" x2="720" y2="228" stroke="#616a7e" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ar)"/>
+        </g>
+      </svg>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="item"><div class="no">01</div><div>
+        <h3>Realistic data, on purpose</h3>
+        <ul><li>Day/night traffic curve, so charts have shape</li>
+        <li>Duplicates — at-least-once delivery is normal</li>
+        <li>Malformed records, because upstream teams ship bugs</li>
+        <li>Brute force · credential stuffing · injection probes · scanner sweeps</li></ul></div></div>
+      <div class="item"><div class="no">02</div><div>
+        <h3>A quarantine table — the part nobody builds</h3>
+        <p>Records that fail validation are stored <strong>with a rejection reason</strong>, never silently dropped. Data quality becomes measurable and alertable. Plus salted email hashing, card masking, and threat-intel IP lookups with hot reload.</p></div></div>
+      <div class="item"><div class="no">03</div><div>
+        <h3>Distributed tracing — the demo moment</h3>
+        <p>One correlation ID created at the edge, followed across five services. Search it and reconstruct a single customer's entire request, in order.</p></div></div>
+    </div>
+  </div>
+</section>
+<!-- ═══════════════════════════════════ 04 -->
+<section class="entry" id="s-fail">
+  <div class="col rv">
+    <div class="logline">
+      <span class="ts">03:14:52.006</span>
+      <span class="lvl err">ERROR</span>
+      <span class="msg">9 failures induced deliberately — all documented</span>
+    </div>
+    <h2>Anyone can install Elasticsearch.<br>Almost nobody has <em>broken</em> it.</h2>
+    <p class="lede">
+      Each one comes with a hypothesis, the method, the real output, the root cause and
+      the recovery. This is the chapter interviewers ask about.
+    </p>
+    <div class="fails">
+      <details class="f"><summary><span class="fno">FAIL 01</span><span class="ft">Mapping conflict</span><span class="fx">+</span></summary>
+        <div class="fd">Send a string to an integer field. The document is rejected with a 400 — and without a dead letter queue it would simply have vanished. Teaches why explicit mappings exist.</div></details>
+      <details class="f"><summary><span class="fno">FAIL 02</span><span class="ft">Field explosion</span><span class="fx">+</span></summary>
+        <div class="fd">Exceed <code>index.mapping.total_fields.limit</code> and indexing stops entirely. A real outage mode, caused by logging user-controlled keys as field names.</div></details>
+      <details class="f"><summary><span class="fno">FAIL 03</span><span class="ft">Disk flood-stage watermark</span><span class="fx">+</span></summary>
+        <div class="fd">Fill the disk past 95% and every index goes read-only. The block does <em class="i">not</em> clear when space returns — you lift it manually. People learn this at 3am.</div></details>
+      <details class="f"><summary><span class="fno">FAIL 04</span><span class="ft">Elasticsearch down mid-ingest</span><span class="fx">+</span></summary>
+        <div class="fd">Kill it for two minutes with traffic flowing. Then prove whether you lost data and explain exactly why you didn't — persistent queue plus Filebeat backpressure.</div></details>
+      <details class="f"><summary><span class="fno">FAIL 05</span><span class="ft">Unparseable log line</span><span class="fx">+</span></summary>
+        <div class="fd">Append garbage to the nginx log. It lands in the quarantine stream tagged with a reason, instead of being dropped or polluting the main index.</div></details>
+      <details class="f"><summary><span class="fno">FAIL 06</span><span class="ft">Deleted Filebeat registry</span><span class="fx">+</span></summary>
+        <div class="fd">Filebeat re-ships the whole file from line 1. Teaches why “duplicate rows” is almost never a bug, and what at-least-once delivery really means.</div></details>
+      <details class="f"><summary><span class="fno">FAIL 07</span><span class="ft">Removed config key after upgrade</span><span class="fx">+</span></summary>
+        <div class="fd"><code>http.host</code> became <code>api.http.host</code> in Logstash 9. Settings validation runs before the pipeline loads, so the process exits instantly with no pipeline output at all.</div></details>
+      <details class="f"><summary><span class="fno">FAIL 08</span><span class="ft">Worker killed by a type cast</span><span class="fx">+</span></summary>
+        <div class="fd">A numeric field arrives as a JRuby Fixnum from one source and a Java Long from another. Comparing it to a literal throws, kills the worker, stops the pipeline — and config validation says everything is fine.</div></details>
+      <details class="f"><summary><span class="fno">FAIL 09</span><span class="ft">Silent total rejection</span><span class="fx">+</span></summary>
+        <div class="fd">The one at the top of this page. Every component green, 261,308 events “out”, zero indexed. Teaches that <code>events.out</code> counts dead-letter writes, and that Elasticsearch never logs bulk rejections.</div></details>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ 05 -->
+<section class="entry" id="s-inside">
+  <div class="col rv">
+    <div class="logline">
+      <span class="ts">09:02:18.334</span>
+      <span class="lvl ok">DELIVER</span>
+      <span class="msg">3 artefacts · 118 pages · 160 snippets · 22 diagrams</span>
+    </div>
+    <h2>Three parts, one system</h2>
+    <div class="stack">
+      <div class="item"><div class="no">PDF</div><div>
+        <h3>A 118-page guide, written for zero prior knowledge</h3>
+        <p>Every concept gets plain language, an analogy, the technical definition, a diagram, working code explained line by line, the exact command, and what success looks like.</p>
+        <ul><li>18 chapters + 4 appendices</li><li>22 hand-drawn vector diagrams</li><li>50 interview questions with answers</li><li>Glossary · file index · command reference</li></ul></div></div>
+      <div class="item"><div class="no">REPO</div><div>
+        <h3>A real project, not snippets</h3>
+        <p>Clone it, run <code>make up</code>, and a full stack starts. Every config complete — never “adjust for your environment”.</p>
+        <ul><li>5 containerised microservices, all 5 Beats</li><li>6-stage Logstash pipeline</li><li>ECS mappings · ILM · data streams</li><li><code>make verify</code> traces all six hops and names the broken one</li></ul></div></div>
+      <div class="item"><div class="no">TXT</div><div>
+        <h3>160 snippets that paste correctly</h3>
+        <p>Copying code out of a PDF corrupts it silently — soft hyphens, curly quotes, lost indentation. So every command also ships as a plain ASCII file, including paste-whole-file sets for Kibana Dev Tools.</p></div></div>
+    </div>
+
+    <div class="tape">
+      <span class="ch"><b>01</b>Big Picture</span><span class="ch"><b>02</b>Docker</span>
+      <span class="ch"><b>03</b>Environment</span><span class="ch"><b>04</b>Elasticsearch</span>
+      <span class="ch"><b>05</b>Kibana</span><span class="ch"><b>06</b>App &amp; ECS</span>
+      <span class="ch"><b>07</b>Filebeat</span><span class="ch"><b>08</b>Metricbeat</span>
+      <span class="ch"><b>09</b>Heartbeat</span><span class="ch"><b>10</b>Audit &amp; Packet</span>
+      <span class="ch"><b>11</b>Logstash</span><span class="ch"><b>11b</b>Verifying</span>
+      <span class="ch"><b>12</b>Modeling &amp; ILM</span><span class="ch"><b>13</b>Dashboards</span>
+      <span class="ch"><b>14</b>Alerting</span><span class="ch"><b>15</b>Security</span>
+      <span class="ch"><b>16</b>End-to-End</span><span class="ch"><b>17</b>Breaking It</span>
+      <span class="ch"><b>18</b>Production</span>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ 06 -->
+<section class="entry" id="s-fit">
+  <div class="col rv">
+    <div class="logline">
+      <span class="ts">09:14:00.000</span>
+      <span class="lvl warn">CHECK</span>
+      <span class="msg">verifying fit before purchase</span>
+    </div>
+    <h2>This is <em>not</em> for everyone</h2>
+    <div class="split">
+      <div>
+        <span class="tag" style="color:var(--ok)">get it if</span>
+        <ul style="list-style:none">
+          <li style="padding:5px 0 5px 20px;position:relative;font-size:14.5px;color:var(--dim)"><span style="position:absolute;left:0;color:var(--ok)">✓</span>You want a DevOps/SRE role and need a project that isn't a to-do app</li>
+          <li style="padding:5px 0 5px 20px;position:relative;font-size:14.5px;color:var(--dim)"><span style="position:absolute;left:0;color:var(--ok)">✓</span>You've touched Elasticsearch and want to understand it properly</li>
+          <li style="padding:5px 0 5px 20px;position:relative;font-size:14.5px;color:var(--dim)"><span style="position:absolute;left:0;color:var(--ok)">✓</span>You're preparing for interviews and want to answer <em class="i">why</em></li>
+          <li style="padding:5px 0 5px 20px;position:relative;font-size:14.5px;color:var(--dim)"><span style="position:absolute;left:0;color:var(--ok)">✓</span>You got handed on-call and want observability to stop being magic</li>
+        </ul>
+      </div>
+      <div>
+        <span class="tag" style="color:var(--err)">skip it if</span>
+        <ul style="list-style:none">
+          <li style="padding:5px 0 5px 20px;position:relative;font-size:14.5px;color:var(--dim)"><span style="position:absolute;left:0;color:var(--err)">✕</span>You want a hosted SaaS to click through — this runs on your machine</li>
+          <li style="padding:5px 0 5px 20px;position:relative;font-size:14.5px;color:var(--dim)"><span style="position:absolute;left:0;color:var(--err)">✕</span>You have less than 8 GB of RAM</li>
+          <li style="padding:5px 0 5px 20px;position:relative;font-size:14.5px;color:var(--dim)"><span style="position:absolute;left:0;color:var(--err)">✕</span>You'd rather watch videos than build</li>
+          <li style="padding:5px 0 5px 20px;position:relative;font-size:14.5px;color:var(--dim)"><span style="position:absolute;left:0;color:var(--err)">✕</span>You want a finished portfolio handed to you. You build the dashboards — that's the point</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ 07 -->
+<section class="entry" id="s-buy">
+  <div class="col rv">
+    <div class="logline">
+      <span class="ts">09:20:33.771</span>
+      <span class="lvl ok">RESOLVED</span>
+      <span class="msg">incident closed · runbook written · shipped</span>
+    </div>
+    <h2>One price. Everything.</h2>
+    <div class="buy">
+      <div class="buy-top">
+        <div>
+          <div class="amt"><sup>$</sup>49</div>
+          <div class="once">ONE-TIME · INSTANT DOWNLOAD · FREE UPDATES FOREVER</div>
+        </div>
+        <a class="cta" href="https://hakkache.gumroad.com/l/ShopWatch" rel="noopener">
+          GET THE KIT
+          <svg class="arw" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+      <ul class="buy-list">
+        <li>118-page PDF guide with 22 vector diagrams</li>
+        <li>Complete working repository — 5 services, 5 Beats, full pipeline</li>
+        <li>160 copy-paste snippets incl. Kibana Dev Tools sets</li>
+        <li>Nine documented failure modes with recovery procedures</li>
+        <li>50 interview questions, glossary, command reference</li>
+        <li>Editable SVG sources for every diagram</li>
+        <li>Direct email support if something won't run</li>
+      </ul>
+      <div class="buy-foot">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6L12 2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.6 12.2l2.3 2.3 4.5-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><b>If it won't run, I'll help you get it running.</b> Email me with what you're seeing and we'll work through it — every fix ships free to everyone who bought the kit. The files are delivered instantly and can't be returned, so the kit is sold without refunds; grab the free sample first if you'd like to read some of it before deciding. Payment and delivery handled by Gumroad — your card details never touch this site.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ 08 -->
+<section class="entry" id="s-faq">
+  <div class="col rv">
+    <div class="logline">
+      <span class="ts">09:21:07.219</span>
+      <span class="lvl info">QUERY</span>
+      <span class="msg">frequently asked</span>
+    </div>
+    <h2>Before you buy</h2>
+    <div class="faq">
+      <details><summary>Do I need prior Elasticsearch experience?</summary><p>No. Docker, Elasticsearch, Kibana, Logstash and all five Beats are taught from zero. Every concept gets a plain-language explanation and an everyday analogy before the technical definition arrives.</p></details>
+      <details><summary>What hardware do I need?</summary><p>8 GB of RAM minimum, 16 GB comfortable, and 20 GB of free disk. Docker Desktop is required. Windows runs it through WSL2, and Chapter 3 walks through that setup including the one kernel setting that stops Elasticsearch from starting.</p></details>
+      <details><summary>Is this a video course?</summary><p>No. A 118-page PDF and a working repository. You build the system on your own machine — deliberately, because a project you watched someone else build is a project you cannot defend.</p></details>
+      <details><summary>Which Elastic version?</summary><p>Elastic 9.5.x, pinned in a <code>.env</code> file so it changes in one place. Updates are free forever, and version-specific traps are called out in the text.</p></details>
+      <details><summary>How long does it take?</summary><p>Two focused weekends for a working system you can demo. Eight to ten weeks at an hour a day to understand it properly. A 12-step quick start gets data on screen in about 30 minutes.</p></details>
+      <details><summary>Can I use it in my portfolio and at work?</summary><p>Yes. Put it on GitHub, demo it in interviews, adapt the pipeline for your employer. The one thing you can't do is resell the guide itself.</p></details>
+      <details><summary>What if it doesn't work on my machine?</summary><p>Email me and I'll help you get it running. Send what you're seeing and we'll work through it together — most problems come down to one line in a config, and there's a good chance I've already hit it. Every fix I make ships free to everyone who bought the kit.</p><p style="padding-bottom:18px">Because the files download instantly and can't be handed back, the kit is sold without refunds. If you'd like to read some of it before deciding, the free sample is 12 pages including the full quick start.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="col">
+    <div>
+      <a href="https://hakkache.gumroad.com/l/ShopWatch" rel="noopener">GET THE KIT — $49</a>
+    </div>
+    <div>
+      Not affiliated with or endorsed by Elasticsearch B.V. Elasticsearch, Logstash,
+      Kibana and Beats are trademarks of Elasticsearch B.V., registered in the U.S.
+      and in other countries. Docker is a trademark of Docker, Inc.
+    </div>
+    <div>© <span id="yr">2026</span> Mohamed Hakkache</div>
+  </div>
+</footer>
+
+</div>
+<script>
+(function(){
+try{
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  /* ─────────────────────────── the sections, as timeline events ────────── */
+  var EVENTS = [
+    {id:'s-open',    lab:'14:32:11',  sev:'ok',   name:'OK'},
+    {id:'s-problem', lab:'14:33:04',  sev:'warn', name:'WARN'},
+    {id:'s-build',   lab:'14:35:47',  sev:'info', name:'BUILD'},
+    {id:'s-fail',    lab:'03:14:52',  sev:'err',  name:'ERROR'},
+    {id:'s-inside',  lab:'09:02:18',  sev:'ok',   name:'DELIVER'},
+    {id:'s-fit',     lab:'09:14:00',  sev:'warn', name:'CHECK'},
+    {id:'s-buy',     lab:'09:20:33',  sev:'ok',   name:'RESOLVED'},
+    {id:'s-faq',     lab:'09:21:07',  sev:'info', name:'QUERY'}
+  ];
+  var COLOR = {ok:'#4ec9a7', warn:'#e0a458', err:'#e2574c', info:'#7c8497'};
+
+  /* ─────────────────────────── build the rail ──────────────────────────── */
+  var railInner = document.getElementById('railInner');
+  var playhead  = document.getElementById('playhead');
+  var ticks = [];
+  if (railInner){
+    EVENTS.forEach(function(e, i){
+      var a = document.createElement('a');
+      a.className = 'tick'; a.href = '#' + e.id;
+      a.style.top = (26 + i * ((window.innerHeight - 90) / EVENTS.length)) + 'px';
+      a.style.setProperty('--tc', COLOR[e.sev]);
+      a.innerHTML = '<span class="t-line"></span><span class="t-dot"></span><span class="t-lab">'+e.lab+'</span>';
+      railInner.appendChild(a); ticks.push(a);
+    });
+  }
+  function layoutTicks(){
+    var h = window.innerHeight - 110;
+    ticks.forEach(function(t,i){ t.style.top = (30 + i * (h / (EVENTS.length - 1))) + 'px'; });
+  }
+  layoutTicks();
+  addEventListener('resize', layoutTicks);
+
+  /* ─────────── scroll: retune severity, move playhead, tick the clock ──── */
+  var sevTxt = document.getElementById('sevtxt');
+  var clock  = document.getElementById('clock');
+  var cur = -1, raf = null;
+
+  function onScroll(){
+    if (raf) return;
+    raf = requestAnimationFrame(function(){
+      raf = null;
+      var mid = scrollY + innerHeight * 0.4, idx = 0;
+      EVENTS.forEach(function(e, i){
+        var el = document.getElementById(e.id);
+        if (el && el.offsetTop <= mid) idx = i;
+      });
+
+      if (idx !== cur){
+        cur = idx;
+        var e = EVENTS[idx];
+        document.documentElement.style.setProperty('--sev', COLOR[e.sev]);
+        if (sevTxt) sevTxt.textContent = e.name;
+        ticks.forEach(function(t,i){ t.classList.toggle('act', i <= idx); });
+      }
+
+      var doc = document.body.scrollHeight - innerHeight;
+      var p   = doc > 0 ? Math.min(scrollY / doc, 1) : 0;
+      if (playhead) playhead.style.top = (30 + p * (innerHeight - 110)) + 'px';
+
+      /* the clock advances with the reader — the page IS the timeline */
+      if (clock){
+        var e0 = EVENTS[idx], nx = EVENTS[Math.min(idx+1, EVENTS.length-1)];
+        var el = document.getElementById(e0.id);
+        var ne = document.getElementById(nx.id);
+        var span = ne && el ? Math.max(ne.offsetTop - el.offsetTop, 1) : 1;
+        var local = el ? Math.min(Math.max((mid - el.offsetTop) / span, 0), 1) : 0;
+        var ms = Math.floor(local * 999).toString().padStart(3,'0');
+        clock.textContent = e0.lab + '.' + ms;
+      }
+    });
+  }
+  addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  /* ─────────────────────────── the panel that lies ─────────────────────── */
+  var rows = document.querySelectorAll('.row');
+  var verdict = document.getElementById('verdict');
+  var evEl = document.getElementById('ev');
+  var ran = false;
+
+  function runPanel(){
+    if (ran) return; ran = true;
+    if (reduce){
+      rows.forEach(function(r){ r.classList.add('on'); });
+      if (verdict) verdict.classList.add('on');
+      return;
+    }
+    rows.forEach(function(r,i){ setTimeout(function(){ r.classList.add('on'); }, 180 + i*200); });
+    setTimeout(function(){
+      var t0=null, D=1400, T=261308;
+      (function step(ts){
+        if(!t0) t0=ts;
+        var p = Math.min((ts-t0)/D, 1), k = 1-Math.pow(1-p,3);
+        if (evEl) evEl.textContent = Math.floor(T*k).toLocaleString('en-US');
+        if (p<1) requestAnimationFrame(step);
+        else setTimeout(function(){ if(verdict) verdict.classList.add('on'); }, 380);
+      })(performance.now());
+    }, 180 + rows.length*200);
+  }
+  var panel = document.querySelector('.panel');
+  if (panel){
+    new IntersectionObserver(function(en){
+      en.forEach(function(x){ if (x.isIntersecting) runPanel(); });
+    },{threshold:.3}).observe(panel);
+  }
+  setTimeout(runPanel, 2600);
+
+  /* ─────────────────────────── reveals ─────────────────────────────────── */
+  var ro = new IntersectionObserver(function(en){
+    en.forEach(function(x){ if (x.isIntersecting){ x.target.classList.add('in'); ro.unobserve(x.target); } });
+  },{threshold:.08, rootMargin:'0px 0px -30px 0px'});
+  document.querySelectorAll('.rv').forEach(function(el){ ro.observe(el); });
+  setTimeout(function(){
+    document.querySelectorAll('.rv:not(.in)').forEach(function(el){ el.classList.add('in'); });
+  }, 4000);
+
+  /* ─────────────────────────── one accordion open ──────────────────────── */
+  var fs = document.querySelectorAll('.f');
+  fs.forEach(function(d){
+    d.addEventListener('toggle', function(){
+      if (d.open) fs.forEach(function(o){ if (o!==d) o.open=false; });
+    });
+  });
+
+}catch(err){ document.documentElement.className=''; }
+})();
+</script>
+</body>
+</html>

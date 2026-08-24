@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hakkache.github.io/shopwatch/sitemap.xml
